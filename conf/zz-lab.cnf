@@ -1,0 +1,8 @@
+# Loaded after the image's own config (zz sorts last), so these values win.
+[mysqld]
+# Every node lists every peer. A node that cannot reach any of them refuses to
+# start a cluster by itself; only the explicit bootstrap procedure does that.
+wsrep_cluster_address=gcomm://pxc1,pxc2,pxc3
+pxc_strict_mode=ENFORCING
+innodb_buffer_pool_size=128M
+max_connections=200

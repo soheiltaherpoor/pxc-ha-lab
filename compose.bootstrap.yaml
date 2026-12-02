@@ -1,0 +1,11 @@
+# Layered over compose.yaml ONLY to create a cluster from one node:
+#   docker compose -f compose.yaml -f compose.bootstrap.yaml up -d --no-deps pxc1
+# Never keep a container created with this file: restarting it would start a new,
+# separate cluster. scripts/lib.sh recreates the node without the flag right away.
+services:
+  pxc1:
+    command: ["--wsrep-new-cluster"]
+  pxc2:
+    command: ["--wsrep-new-cluster"]
+  pxc3:
+    command: ["--wsrep-new-cluster"]

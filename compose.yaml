@@ -1,0 +1,90 @@
+# A three-node Percona XtraDB Cluster behind HAProxy, for failure drills.
+# Lab only: the passwords below are defaults for a throwaway stack on your own machine.
+name: pxc-ha-lab
+
+x-pxc: &pxc
+  image: ${PXC_IMAGE:-percona/percona-xtradb-cluster:8.0.36-28.1}
+  restart: "no"
+  stop_grace_period: 60s
+  networks: [lab]
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+    start_period: 30s
+
+x-pxc-env: &pxc-env
+  MYSQL_ROOT_PASSWORD: ${PXC_ROOT_PASSWORD:-lab-root-password}
+  XTRABACKUP_PASSWORD: ${PXC_XTRABACKUP_PASSWORD:-lab-sst-password}
+  CLUSTER_NAME: pxc-lab
+  PERCONA_TELEMETRY_DISABLE: "1"
+
+services:
+  # pxc1 has no CLUSTER_JOIN so it can create the cluster on first start; the
+  # bootstrap flag itself lives in compose.bootstrap.yaml and is never part of
+  # the normal definition (see docs/decisions/0003).
+  pxc1:
+    <<: *pxc
+    environment:
+      <<: *pxc-env
+    volumes:
+      - pxc1-data:/var/lib/mysql
+      - ./conf/zz-lab.cnf:/etc/percona-xtradb-cluster.conf.d/zz-lab.cnf:ro
+
+  pxc2:
+    <<: *pxc
+    environment:
+      <<: *pxc-env
+      CLUSTER_JOIN: pxc1
+    volumes:
+      - pxc2-data:/var/lib/mysql
+      - ./conf/zz-lab.cnf:/etc/percona-xtradb-cluster.conf.d/zz-lab.cnf:ro
+
+  pxc3:
+    <<: *pxc
+    environment:
+      <<: *pxc-env
+      CLUSTER_JOIN: pxc1
+    volumes:
+      - pxc3-data:/var/lib/mysql
+      - ./conf/zz-lab.cnf:/etc/percona-xtradb-cluster.conf.d/zz-lab.cnf:ro
+
+  # Answers HTTP 200/503 per node so HAProxy only routes to nodes that are
+  # in the Primary component and Synced (or Donor).
+  checker:
+    build: ./checker
+    restart: "no"
+    networks: [lab]
+    environment:
+      NODES: pxc1:9201,pxc2:9202,pxc3:9203
+      CHECK_USER: haproxy_check
+      CHECK_PASSWORD: ${LAB_CHECK_PASSWORD:-lab-check-password}
+      ALLOW_DONOR: "1"
+
+  haproxy:
+    image: haproxy:3.0
+    restart: "no"
+    networks: [lab]
+    depends_on: [checker]
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${LAB_WRITER_PORT:-13306}:3306"
+      - "${LAB_READER_PORT:-13307}:3307"
+      - "${LAB_STATS_PORT:-18404}:8404"
+
+  # A MySQL client with no cluster role, used by the scripts to talk to HAProxy.
+  client:
+    image: ${PXC_IMAGE:-percona/percona-xtradb-cluster:8.0.36-28.1}
+    entrypoint: ["sleep", "infinity"]
+    restart: "no"
+    networks: [lab]
+
+networks:
+  lab: {}
+
+volumes:
+  pxc1-data: {}
+  pxc2-data: {}
+  pxc3-data: {}
