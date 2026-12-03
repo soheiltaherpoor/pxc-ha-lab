@@ -18,6 +18,7 @@ case "${1:-dump}" in
     dc exec -T -e MYSQL_PWD="$PXC_ROOT_PASSWORD" "$node" \
       mysqldump -uroot --single-transaction --routines --triggers --databases labdb >"$out"
     [ -s "$out" ] || die "dump is empty"
+    # shellcheck disable=SC2016  # the backticks are literal, part of the dump syntax
     grep -q 'CREATE TABLE `orders`' "$out" || die "dump has no orders table"
     echo "$out"
     ;;

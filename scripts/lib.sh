@@ -4,6 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# shellcheck disable=SC2034  # used by the scripts that source this file
 PROJECT=pxc-ha-lab
 PXC_IMAGE=${PXC_IMAGE:-percona/percona-xtradb-cluster:8.0.36-28.1}
 export PXC_IMAGE

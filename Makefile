@@ -26,7 +26,7 @@ haproxy-check:
 lint: haproxy-check
 	docker compose config -q
 	docker compose -f compose.yaml -f compose.bootstrap.yaml config -q
-	shellcheck -x scripts/*.sh tests/drills.sh
+	shellcheck -x -P SCRIPTDIR scripts/*.sh tests/drills.sh
 
 up:
 	bash -c 'source scripts/lib.sh && lab_up'
