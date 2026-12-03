@@ -82,7 +82,12 @@ services:
     networks: [lab]
 
 networks:
-  lab: {}
+  lab:
+    # A fixed subnet lets the partition drill reconnect a node with its old IP,
+    # which Docker only allows on networks with a user-configured subnet.
+    ipam:
+      config:
+        - subnet: ${LAB_SUBNET:-172.30.77.0/24}
 
 volumes:
   pxc1-data: {}

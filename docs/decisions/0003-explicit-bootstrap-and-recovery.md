@@ -18,5 +18,6 @@ Starting a Galera node with the bootstrap flag creates a new cluster from that n
 
 - A full outage needs a human to run one command. That is deliberate: the cost of waiting a few minutes is small compared with picking the wrong node.
 - The recovery procedure is tested by the `full-crash` drill, including the check that a naive restart of all nodes does not form a cluster.
+- Galera can sometimes re-form the cluster by itself after a crash: it keeps the last Primary component in `gvwstate.dat` and, if every member comes back together, restores it (`pc.recovery`). That is not something to rely on. A clean stop of everything, a missing node or a lost file leaves no such memory, so the drill deletes the file to test the case that needs an operator.
 - Real deployments usually use a supervisor with the same rules (an operator, or systemd units with the bootstrap step kept out of the unit file). The rule that matters is the same: no automatic bootstrap.
 - If the position cannot be read, the script stops with a message instead of guessing; the operator then decides, knowing what is at stake.

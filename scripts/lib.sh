@@ -28,11 +28,23 @@ sql() {
 }
 
 # Run SQL as the application user through HAProxy (writer port, then reader port).
+# Run a command for at most 20 seconds (GNU timeout; gtimeout on macOS with coreutils).
+bounded() {
+  if command -v timeout >/dev/null 2>&1; then timeout 20 "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then gtimeout 20 "$@"
+  else "$@"
+  fi
+}
+
+# Bounded on purpose: a drill that waits for a failover must be able to notice that
+# a connection through HAProxy is stuck instead of blocking until CI cancels it.
 app_sql() {
-  dc exec -T -e MYSQL_PWD="$LAB_APP_PASSWORD" client mysql -h haproxy -P 3306 -uapp -N -B labdb -e "$*"
+  bounded docker compose exec -T -e MYSQL_PWD="$LAB_APP_PASSWORD" client \
+    mysql --connect-timeout=5 -h haproxy -P 3306 -uapp -N -B labdb -e "$*"
 }
 reader_sql() {
-  dc exec -T -e MYSQL_PWD="$LAB_APP_PASSWORD" client mysql -h haproxy -P 3307 -uapp -N -B labdb -e "$*"
+  bounded docker compose exec -T -e MYSQL_PWD="$LAB_APP_PASSWORD" client \
+    mysql --connect-timeout=5 -h haproxy -P 3307 -uapp -N -B labdb -e "$*"
 }
 
 status_var() { sql "$1" "SHOW GLOBAL STATUS LIKE '$2'" | awk '{print $2}'; }

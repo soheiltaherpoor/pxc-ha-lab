@@ -56,6 +56,27 @@ class ComposeTests(unittest.TestCase):
         body = lib[start:lib.index("log \"creating the lab database")]
         self.assertLess(body.index("container_healthy pxc1"), body.index("node_synced pxc1"))
 
+    def test_dump_has_no_table_locks_that_strict_mode_refuses_on_restore(self):
+        self.assertIn("--skip-add-locks", read("scripts", "backup.sh"))
+
+    def test_network_has_a_fixed_subnet_for_the_partition_drill(self):
+        ipam = self.base["networks"]["lab"]["ipam"]["config"][0]["subnet"]
+        self.assertRegex(ipam, r"^\$\{LAB_SUBNET:-\d+\.\d+\.\d+\.\d+/\d+\}$")
+        self.assertIn("network connect --ip", read("tests", "drills.sh"))
+
+    def test_node_loss_never_runs_two_nodes_down_at_once(self):
+        drill = read("tests", "drills.sh")
+        body = drill[drill.index("drill_node_loss()"):drill.index("drill_partition()")]
+        self.assertLess(body.index("dc start pxc3"), body.index("dc kill pxc1"))
+
+    def test_full_crash_forgets_the_last_primary_component(self):
+        self.assertIn("gvwstate.dat", read("tests", "drills.sh"))
+
+    def test_client_queries_are_bounded(self):
+        lib = read("scripts", "lib.sh")
+        self.assertIn("bounded docker compose exec", lib)
+        self.assertIn("--connect-timeout=5", lib)
+
     def test_bootstrap_layer_covers_every_node_and_nothing_else(self):
         self.assertEqual(set(self.boot["services"]), set(NODES))
         for n in NODES:

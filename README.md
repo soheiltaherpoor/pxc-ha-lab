@@ -55,7 +55,7 @@ KEEP_LAB=1 make drill DRILL=partition   # leave the stack running to look around
 | --- | --- | --- |
 | `node-loss` | `SIGKILL` a standby, then the active writer | The cluster keeps accepting writes; HAProxy moves writes to another node within 30 seconds; both nodes rejoin and every acknowledged row is on all three |
 | `partition` | Disconnects one node from the network while it keeps running | It drops out of the Primary component, fails its health check and refuses queries instead of serving stale data; the majority keeps writing; the node rejoins and catches up |
-| `full-crash` | `SIGKILL` all three nodes at once, then restart them naively | No node forms a cluster on its own; `scripts/recover.sh` picks the most advanced node, bootstraps from it, and no row is lost |
+| `full-crash` | `SIGKILL` all three nodes at once, forget the last Primary component, then restart them naively | No node forms a cluster on its own; `scripts/recover.sh` picks the most advanced node, bootstraps from it, and no row is lost |
 | `backup-restore` | Dumps the database, then `DROP DATABASE` on one node | The drop reaches every node; restoring the dump brings back an identical table checksum on all three |
 
 ## Recovering after every node went down

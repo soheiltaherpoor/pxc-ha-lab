@@ -35,6 +35,12 @@ drill_node_loss() {
   insert_row 21 pxc3-down
   [ "$(reader_sql 'SELECT COUNT(*) FROM orders')" = 21 ] || fail "readers do not see 21 rows"
 
+  # Two of three nodes down is no quorum, so bring pxc3 back before the next failure.
+  log "restarting pxc3 and waiting for it to catch up"
+  dc start pxc3
+  wait_cluster pxc1 3 300
+  wait_until "pxc3 passes its health check" 60 checker_is 9203 200
+
   log "SIGKILL pxc1, the active writer: HAProxy must move writes to another node"
   local start=$SECONDS
   dc kill pxc1
@@ -46,10 +52,9 @@ drill_node_loss() {
   log "writes resumed after ${failover}s"
   ((failover <= 30)) || fail "failover took ${failover}s, limit is 30s"
 
-  log "restarting pxc1 and pxc3: they must rejoin and catch up"
-  dc start pxc1 pxc3
+  log "restarting pxc1: it must rejoin and catch up"
+  dc start pxc1
   wait_until "pxc1 is Synced" 300 node_synced pxc1
-  wait_until "pxc3 is Synced" 300 node_synced pxc3
   wait_cluster pxc2 3 120
   assert_counts 22 pxc1 pxc2 pxc3
   log "node-loss: ok (failover ${failover}s, 22 of 22 acknowledged rows on all nodes)"
@@ -91,22 +96,31 @@ drill_partition() {
 
 drill_full_crash() {
   lab_up
-  local i
+  local i n
   for i in $(seq 1 15); do insert_row "$i" before; done
 
   log "SIGKILL all three nodes at once"
   dc kill pxc1 pxc2 pxc3
 
+  # Galera remembers the last Primary component in gvwstate.dat. If every member of
+  # it comes back together it re-forms the cluster by itself (pc.recovery), which is
+  # fine. A stale or missing file, a lost node or a clean stop of everything leaves
+  # no such memory; that is the case that needs an operator, so model it here.
+  local vol
+  for n in pxc1 pxc2 pxc3; do
+    vol=${PROJECT}_${n}-data
+    docker run --rm --entrypoint rm -v "$vol:/var/lib/mysql" "$PXC_IMAGE" -f /var/lib/mysql/gvwstate.dat
+  done
+
   log "naive restart of every node: nobody may create a cluster on its own"
   dc up -d --no-deps pxc1 pxc2 pxc3
   sleep 75
-  local n
   for n in pxc1 pxc2 pxc3; do
     if var_is "$n" wsrep_cluster_status Primary 2>/dev/null; then
       fail "$n formed a Primary component by itself, risking a split brain"
     fi
   done
-  dc kill pxc1 pxc2 pxc3
+  dc kill pxc1 pxc2 pxc3 || true
 
   log "running the recovery procedure"
   bash scripts/recover.sh

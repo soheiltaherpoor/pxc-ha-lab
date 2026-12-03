@@ -15,8 +15,9 @@ case "${1:-dump}" in
     out="$dir/labdb-$(date +%Y%m%d-%H%M%S).sql"
     node=${BACKUP_NODE:-pxc3}
     log "dumping labdb from $node"
+    # --skip-add-locks: LOCK TABLES in the dump is refused by pxc_strict_mode=ENFORCING on restore.
     dc exec -T -e MYSQL_PWD="$PXC_ROOT_PASSWORD" "$node" \
-      mysqldump -uroot --single-transaction --routines --triggers --databases labdb >"$out"
+      mysqldump -uroot --single-transaction --skip-add-locks --routines --triggers --databases labdb >"$out"
     [ -s "$out" ] || die "dump is empty"
     # shellcheck disable=SC2016  # the backticks are literal, part of the dump syntax
     grep -q 'CREATE TABLE `orders`' "$out" || die "dump has no orders table"
