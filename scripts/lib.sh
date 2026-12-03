@@ -55,6 +55,16 @@ except Exception:
 }
 checker_is() { [ "$(checker_code "$1")" = "$2" ]; }
 
+# True once Docker's health check (a TCP ping on 127.0.0.1) passes. On a node's very
+# first start the image's entrypoint runs a temporary server that listens only on a
+# socket, and with --wsrep-new-cluster that server is already a Galera node that
+# reports Synced. Joining it is a trap: it shuts down, the real server then refuses to
+# bootstrap (safe_to_bootstrap: 0) and the joiners are left with no cluster. The TCP
+# health check only passes for the final server, so wait for it before anything else.
+container_healthy() {
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -q "$1")" 2>/dev/null)" = healthy ]
+}
+
 # wait_until "what" SECONDS command args...
 wait_until() {
   local what=$1 timeout=$2
@@ -104,6 +114,7 @@ lab_up() {
   dc build checker
   log "starting pxc1 as the first node"
   dcb up -d --no-deps pxc1
+  wait_until "pxc1 is running its final server" 300 container_healthy pxc1
   wait_until "pxc1 is Synced" 300 node_synced pxc1
   log "creating the lab database and users"
   sql pxc1 "

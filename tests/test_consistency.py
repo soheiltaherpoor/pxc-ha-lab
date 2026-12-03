@@ -49,6 +49,13 @@ class ComposeTests(unittest.TestCase):
         # Each node generates its own CA, so the PXC 8 default (ON) stops joins.
         self.assertRegex(read("conf", "zz-lab.cnf"), r"(?m)^pxc_encrypt_cluster_traffic=OFF$")
 
+    def test_first_node_is_healthy_before_anything_joins_it(self):
+        # The entrypoint's temporary init server already answers as a Synced Galera node.
+        lib = read("scripts", "lib.sh")
+        start = lib.index("lab_up()")
+        body = lib[start:lib.index("log \"creating the lab database")]
+        self.assertLess(body.index("container_healthy pxc1"), body.index("node_synced pxc1"))
+
     def test_bootstrap_layer_covers_every_node_and_nothing_else(self):
         self.assertEqual(set(self.boot["services"]), set(NODES))
         for n in NODES:
