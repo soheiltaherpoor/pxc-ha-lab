@@ -4,5 +4,11 @@
 # start a cluster by itself; only the explicit bootstrap procedure does that.
 wsrep_cluster_address=gcomm://pxc1,pxc2,pxc3
 pxc_strict_mode=ENFORCING
+# PXC 8 encrypts Galera and SST traffic by default, with the certificates each
+# node generates for itself on first start. Nodes with different generated CAs
+# reject each other ("tlsv1 alert decrypt error") and a joiner never gets in.
+# Real clusters share one CA across all nodes; the lab runs unencrypted on a
+# private Docker network instead (see SECURITY.md).
+pxc_encrypt_cluster_traffic=OFF
 innodb_buffer_pool_size=128M
 max_connections=200

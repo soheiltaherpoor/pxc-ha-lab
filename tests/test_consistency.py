@@ -45,6 +45,10 @@ class ComposeTests(unittest.TestCase):
             self.assertNotIn("--wsrep-new-cluster", " ".join(map(str, command)), name)
         self.assertNotIn("--wsrep-new-cluster", read("conf", "zz-lab.cnf"))
 
+    def test_cluster_traffic_encryption_is_off_because_nodes_do_not_share_a_ca(self):
+        # Each node generates its own CA, so the PXC 8 default (ON) stops joins.
+        self.assertRegex(read("conf", "zz-lab.cnf"), r"(?m)^pxc_encrypt_cluster_traffic=OFF$")
+
     def test_bootstrap_layer_covers_every_node_and_nothing_else(self):
         self.assertEqual(set(self.boot["services"]), set(NODES))
         for n in NODES:
